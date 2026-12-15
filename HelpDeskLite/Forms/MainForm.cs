@@ -61,7 +61,7 @@ public sealed class MainForm : Form
             WrapContents = false
         };
 
-        var addButton = CreateButton("Нова заявка");
+        var addButton = CreateButton("Створити заявку");
         _editButton.Text = "Редагувати";
         _deleteButton.Text = "Видалити";
         _statusButton.Text = "Змінити статус";
@@ -111,7 +111,12 @@ public sealed class MainForm : Form
             "У роботі",
             "Вирішена"
         });
-        _statusFilterComboBox.SelectedIndex = 0;
+
+        if (_statusFilterComboBox.Items.Count > 0)
+        {
+            _statusFilterComboBox.SelectedIndex = 0;
+        }
+
         _statusFilterComboBox.SelectedIndexChanged += (_, _) => RefreshTickets();
 
         filtersPanel.Controls.Add(searchLabel);
@@ -323,7 +328,7 @@ public sealed class MainForm : Form
         _statusButton.Text = selectedTicket.Status switch
         {
             TicketStatus.New => "Взяти в роботу",
-            TicketStatus.InProgress => "Позначити вирішено",
+            TicketStatus.InProgress => "Позначити як вирішену",
             TicketStatus.Resolved => "Повернути в роботу",
             _ => "Змінити статус"
         };
