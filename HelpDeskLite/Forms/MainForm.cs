@@ -18,6 +18,7 @@ public sealed class MainForm : Form
     private readonly Button _deleteButton = CreateButton("Видалити");
     private readonly Button _statusButton = CreateButton("Змінити статус");
     private readonly Button _detailsButton = CreateButton("Історія / коментарі");
+    private readonly Button _themeButton = CreateButton("Темна тема");
 
     public MainForm(TicketService ticketService)
     {
@@ -30,6 +31,8 @@ public sealed class MainForm : Form
         Size = new Size(1280, 760);
 
         BuildInterface();
+        ThemeManager.Apply(this);
+        UpdateThemeButtonText();
         RefreshTickets();
     }
 
@@ -53,7 +56,7 @@ public sealed class MainForm : Form
         toolbar.Controls.AddRange(
         [
             addButton, _editButton, _deleteButton, _statusButton,
-            _detailsButton, exportButton, backupButton, analyticsButton
+            _detailsButton, exportButton, backupButton, analyticsButton, _themeButton
         ]);
 
         addButton.Click += (_, _) => AddTicket();
@@ -64,6 +67,7 @@ public sealed class MainForm : Form
         exportButton.Click += (_, _) => ExportTickets();
         backupButton.Click += (_, _) => CreateJsonBackup();
         analyticsButton.Click += (_, _) => ShowAnalytics();
+        _themeButton.Click += (_, _) => ToggleTheme();
 
         var filtersPanel = new FlowLayoutPanel
         {
@@ -102,6 +106,9 @@ public sealed class MainForm : Form
         _sortComboBox.SelectedIndex = 0;
         _sortComboBox.SelectedIndexChanged += (_, _) => RefreshTickets();
         filtersPanel.Controls.Add(_sortComboBox);
+        filtersPanel.Controls.Add(CreatePriorityLegendItem(TicketPriority.Low, "Низький"));
+        filtersPanel.Controls.Add(CreatePriorityLegendItem(TicketPriority.Medium, "Середній"));
+        filtersPanel.Controls.Add(CreatePriorityLegendItem(TicketPriority.High, "Високий"));
 
         ConfigureGrid();
 
@@ -167,6 +174,7 @@ public sealed class MainForm : Form
             UpdateActionButtons();
             RefreshDetailsPanel();
         };
+        _ticketsGrid.CellFormatting += ApplyCellFormatting;
         _ticketsGrid.CellDoubleClick += (_, e) =>
         {
             if (e.RowIndex >= 0)
@@ -215,6 +223,66 @@ public sealed class MainForm : Form
             AutoSize = true,
             Margin = new Padding(leftMargin, 7, 6, 0)
         };
+    }
+
+    // Створює кольоровий елемент легенди для одного з пріоритетів.
+    private static Label CreatePriorityLegendItem(TicketPriority priority, string text)
+    {
+        return new Label
+        {
+            Text = text,
+            Tag = priority,
+            AutoSize = true,
+            Padding = new Padding(5, 3, 5, 3),
+            Margin = new Padding(5, 1, 2, 0)
+        };
+    }
+
+    // Перемикає тему, оновлює всі елементи й зберігає вибір користувача.
+    private void ToggleTheme()
+    {
+        ThemeManager.Toggle();
+        ThemeManager.Apply(this);
+        UpdateThemeButtonText();
+        _ticketsGrid.Invalidate();
+    }
+
+    // Показує назву теми, на яку перемкнеться програма після натискання.
+    private void UpdateThemeButtonText()
+    {
+        _themeButton.Text = ThemeManager.IsDark ? "Світла тема" : "Темна тема";
+    }
+
+    // Залишає кольори пріоритетів видимими навіть для вибраного рядка.
+    private void ApplyCellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    {
+        if (e.RowIndex < 0 ||
+            _ticketsGrid.Rows[e.RowIndex].DataBoundItem is not TicketRow ticketRow)
+        {
+            return;
+        }
+
+        if (_ticketsGrid.Columns[e.ColumnIndex].DataPropertyName == "Priority")
+        {
+            (Color background, Color foreground) =
+                ThemeManager.GetPriorityColors(ticketRow.PriorityLevel);
+
+            e.CellStyle.BackColor = background;
+            e.CellStyle.ForeColor = foreground;
+            e.CellStyle.SelectionBackColor = background;
+            e.CellStyle.SelectionForeColor = foreground;
+            e.FormattingApplied = true;
+            return;
+        }
+
+        if (ticketRow.IsOverdue)
+        {
+            e.CellStyle.BackColor = ThemeManager.Palette.OverdueBackground;
+            e.CellStyle.ForeColor = ThemeManager.Palette.OverdueText;
+            e.CellStyle.SelectionBackColor = ThemeManager.Palette.OverdueBackground;
+            e.CellStyle.SelectionForeColor = ThemeManager.Palette.OverdueText;
+            e.FormattingApplied = true;
+        }
     }
 
     // Додає нову заявку після підтвердження форми.
@@ -396,26 +464,9 @@ public sealed class MainForm : Form
 
         _ticketsGrid.DataSource = rows;
 
-        foreach (DataGridViewRow row in _ticketsGrid.Rows)
-        {
-            if (row.DataBoundItem is not TicketRow ticketRow) continue;
-
-            if (ticketRow.IsOverdue)
-            {
-                row.DefaultCellStyle.BackColor = Color.MistyRose;
-                row.DefaultCellStyle.ForeColor = Color.DarkRed;
-            }
-            else
-            {
-                row.DefaultCellStyle.BackColor = ticketRow.PriorityLevel switch
-                {
-                    TicketPriority.High => Color.FromArgb(255, 225, 225),
-                    TicketPriority.Medium => Color.FromArgb(255, 245, 215),
-                    _ => Color.FromArgb(225, 245, 230)
-                };
-                row.DefaultCellStyle.ForeColor = SystemColors.ControlText;
-            }
-        }
+        // Кольори застосовуються до окремих комірок подією CellFormatting.
+        // Тому вони не зникають під час вибору рядка або перемикання теми.
+        _ticketsGrid.Invalidate();
 
         TicketStatistics statistics = _ticketService.GetStatistics();
         _summaryLabel.Text =
