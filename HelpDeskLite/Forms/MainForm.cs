@@ -33,6 +33,13 @@ public sealed class MainForm : Form
         Margin = new Padding(3)
     };
 
+    private readonly Button _detailsButton = new()
+    {
+        AutoSize = true,
+        Height = 30,
+        Margin = new Padding(3)
+    };
+
     private readonly Label _summaryLabel = new();
 
     public MainForm(TicketService ticketService)
@@ -58,23 +65,31 @@ public sealed class MainForm : Form
             Dock = DockStyle.Top,
             Height = 48,
             Padding = new Padding(8, 7, 8, 4),
-            WrapContents = false
+            WrapContents = false,
+            AutoScroll = true
         };
 
         var addButton = CreateButton("Створити заявку");
         _editButton.Text = "Редагувати";
         _deleteButton.Text = "Видалити";
         _statusButton.Text = "Змінити статус";
+        _detailsButton.Text = "Історія / коментарі";
+
+        var exportButton = CreateButton("Експорт CSV");
 
         toolbar.Controls.Add(addButton);
         toolbar.Controls.Add(_editButton);
         toolbar.Controls.Add(_deleteButton);
         toolbar.Controls.Add(_statusButton);
+        toolbar.Controls.Add(_detailsButton);
+        toolbar.Controls.Add(exportButton);
 
         addButton.Click += (_, _) => AddTicket();
         _editButton.Click += (_, _) => EditSelectedTicket();
         _deleteButton.Click += (_, _) => DeleteSelectedTicket();
         _statusButton.Click += (_, _) => ChangeSelectedTicketStatus();
+        _detailsButton.Click += (_, _) => ShowTicketDetails();
+        exportButton.Click += (_, _) => ExportTickets();
 
         var filtersPanel = new FlowLayoutPanel
         {
@@ -129,11 +144,12 @@ public sealed class MainForm : Form
         var summaryPanel = new Panel
         {
             Dock = DockStyle.Bottom,
-            Height = 32,
+            Height = 54,
             Padding = new Padding(10, 5, 10, 4)
         };
 
         _summaryLabel.Dock = DockStyle.Fill;
+        _summaryLabel.TextAlign = ContentAlignment.MiddleLeft;
         summaryPanel.Controls.Add(_summaryLabel);
 
         Controls.Add(_ticketsGrid);
@@ -165,12 +181,13 @@ public sealed class MainForm : Form
             }
         };
 
-        AddGridColumn("Title", "Тема", 2.2f);
-        AddGridColumn("Requester", "Заявник", 1.3f);
-        AddGridColumn("Category", "Категорія", 1.25f);
-        AddGridColumn("Priority", "Пріоритет", 0.9f);
-        AddGridColumn("Status", "Статус", 0.9f);
-        AddGridColumn("CreatedAt", "Створено", 1.2f);
+        AddGridColumn("Title", "Тема", 2.0f);
+        AddGridColumn("Requester", "Заявник", 1.2f);
+        AddGridColumn("Category", "Категорія", 1.2f);
+        AddGridColumn("Priority", "Пріоритет", 0.8f);
+        AddGridColumn("Status", "Статус", 0.8f);
+        AddGridColumn("CreatedAt", "Створено", 1.1f);
+        AddGridColumn("Deadline", "Термін", 1.0f);
     }
 
     // Додає колонку таблиці та задає її ширину відносно інших колонок.
@@ -226,7 +243,7 @@ public sealed class MainForm : Form
         }
     }
 
-    // Видаляє вибрану заявку після підтвердження користувача.
+    // Видаляє вибрану заявку лише після підтвердження користувача.
     private void DeleteSelectedTicket()
     {
         Ticket? selectedTicket = GetSelectedTicket();
@@ -269,6 +286,59 @@ public sealed class MainForm : Form
         ExecuteSafely(() => _ticketService.ChangeStatus(selectedTicket.Id, nextStatus));
     }
 
+    // Відкриває окреме вікно з історією та коментарями заявки.
+    private void ShowTicketDetails()
+    {
+        Ticket? selectedTicket = GetSelectedTicket();
+
+        if (selectedTicket is null)
+        {
+            return;
+        }
+
+        using var form = new TicketDetailsForm(_ticketService, selectedTicket.Id);
+        form.ShowDialog(this);
+        RefreshTickets();
+    }
+
+    // Експортує всі заявки, а не лише рядки, що залишилися після фільтрації.
+    private void ExportTickets()
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Експорт заявок",
+            Filter = "CSV-файли (*.csv)|*.csv",
+            DefaultExt = "csv",
+            AddExtension = true,
+            FileName = $"helpdesk-tickets-{DateTime.Now:yyyyMMdd}.csv",
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        try
+        {
+            TicketCsvExporter.Export(_ticketService.GetAll(), dialog.FileName);
+
+            MessageBox.Show(
+                "Заявки успішно експортовано.",
+                "Експорт завершено",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                exception.Message,
+                "Не вдалося експортувати заявки",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+    }
+
     // Повертає заявку, вибрану в таблиці.
     private Ticket? GetSelectedTicket()
     {
@@ -301,12 +371,34 @@ public sealed class MainForm : Form
                 Category = GetCategoryLabel(ticket.Category),
                 Priority = GetPriorityLabel(ticket.Priority),
                 Status = GetStatusLabel(ticket.Status),
-                CreatedAt = ticket.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                CreatedAt = ticket.CreatedAt.ToString("dd.MM.yyyy HH:mm"),
+                Deadline = ticket.Deadline?.ToString("dd.MM.yyyy") ?? "—",
+                IsOverdue = ticket.Status != TicketStatus.Resolved &&
+                    ticket.Deadline.HasValue &&
+                    ticket.Deadline.Value.Date < DateTime.Today
             })
             .ToList();
 
         _ticketsGrid.DataSource = rows;
-        _summaryLabel.Text = $"Заявок у списку: {rows.Count}";
+
+        foreach (DataGridViewRow row in _ticketsGrid.Rows)
+        {
+            if (row.DataBoundItem is TicketRow ticketRow && ticketRow.IsOverdue)
+            {
+                row.DefaultCellStyle.BackColor = Color.MistyRose;
+                row.DefaultCellStyle.ForeColor = Color.DarkRed;
+            }
+        }
+
+        TicketStatistics statistics = _ticketService.GetStatistics();
+
+        _summaryLabel.Text =
+            $"Усього: {statistics.TotalTickets} | Відкриті: {statistics.OpenTickets} | " +
+            $"Вирішені: {statistics.ResolvedTickets} | Прострочені: {statistics.OverdueTickets}" +
+            Environment.NewLine +
+            $"Пріоритети: низький — {statistics.LowPriorityTickets}, " +
+            $"середній — {statistics.MediumPriorityTickets}, високий — {statistics.HighPriorityTickets}";
+
         UpdateActionButtons();
     }
 
@@ -318,6 +410,7 @@ public sealed class MainForm : Form
         _editButton.Enabled = selectedTicket is not null;
         _deleteButton.Enabled = selectedTicket is not null;
         _statusButton.Enabled = selectedTicket is not null;
+        _detailsButton.Enabled = selectedTicket is not null;
 
         if (selectedTicket is null)
         {
@@ -395,5 +488,7 @@ public sealed class MainForm : Form
         public string Priority { get; init; } = string.Empty;
         public string Status { get; init; } = string.Empty;
         public string CreatedAt { get; init; } = string.Empty;
+        public string Deadline { get; init; } = string.Empty;
+        public bool IsOverdue { get; init; }
     }
 }
