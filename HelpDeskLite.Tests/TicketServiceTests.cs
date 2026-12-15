@@ -25,6 +25,21 @@ public sealed class TicketServiceTests
     }
 
     [TestMethod]
+    public void Add_RecordsCreationHistoryWithCurrentWindowsUser()
+    {
+        TicketService service = CreateService();
+
+        service.Add(CreateTicket());
+
+        Ticket savedTicket = service.GetAll().Single();
+        TicketHistoryEntry entry = savedTicket.History.Single();
+
+        Assert.AreEqual("Створення", entry.Action);
+        Assert.AreEqual(Environment.UserName, entry.ChangedBy);
+        Assert.IsTrue(entry.Details.Contains("створ", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [TestMethod]
     public void Add_RejectsEmptyRequesterName()
     {
         TicketService service = CreateService();
@@ -69,6 +84,22 @@ public sealed class TicketServiceTests
         service.ChangeStatus(id, TicketStatus.InProgress);
 
         Assert.AreEqual(TicketStatus.InProgress, service.GetById(id)!.Status);
+    }
+
+    [TestMethod]
+    public void ChangeStatus_RecordsPreviousAndNewStatus()
+    {
+        TicketService service = CreateService();
+        service.Add(CreateTicket());
+        Guid id = service.GetAll().Single().Id;
+
+        service.ChangeStatus(id, TicketStatus.InProgress);
+
+        TicketHistoryEntry entry = service.GetById(id)!.History.Last();
+        Assert.AreEqual("Зміна статусу", entry.Action);
+        Assert.AreEqual(TicketStatus.New, entry.PreviousStatus);
+        Assert.AreEqual(TicketStatus.InProgress, entry.NewStatus);
+        Assert.AreEqual(Environment.UserName, entry.ChangedBy);
     }
 
     [TestMethod]
@@ -121,6 +152,97 @@ public sealed class TicketServiceTests
         Assert.AreEqual(TicketStatus.InProgress, updated.Status);
         Assert.AreEqual(original.CreatedAt, updated.CreatedAt);
         Assert.IsNotNull(updated.UpdatedAt);
+    }
+
+    [TestMethod]
+    public void Update_AddsHistoryEntryAndPreservesExistingComments()
+    {
+        TicketService service = CreateService();
+        service.Add(CreateTicket());
+        Ticket created = service.GetAll().Single();
+        service.AddComment(created.Id, "Перевірено кабель.");
+
+        Ticket edited = service.GetById(created.Id)!;
+        edited.Title = "Оновлена тема";
+        service.Update(edited);
+
+        Ticket updated = service.GetById(created.Id)!;
+        Assert.AreEqual("Редагування", updated.History.Last().Action);
+        Assert.AreEqual(1, updated.Comments.Count);
+        Assert.AreEqual("Перевірено кабель.", updated.Comments[0].Text);
+    }
+
+    [TestMethod]
+    public void AddComment_StoresTextAuthorAndTimestamp()
+    {
+        TicketService service = CreateService();
+        service.Add(CreateTicket());
+        Guid id = service.GetAll().Single().Id;
+
+        service.AddComment(id, "Перевірено мережеве підключення.");
+
+        TicketComment comment = service.GetById(id)!.Comments.Single();
+        Assert.AreEqual("Перевірено мережеве підключення.", comment.Text);
+        Assert.AreEqual(Environment.UserName, comment.Author);
+        Assert.IsTrue(comment.CreatedAt <= DateTime.Now);
+        Assert.AreEqual("Додано коментар", service.GetById(id)!.History.Last().Action);
+    }
+
+    [TestMethod]
+    public void AddComment_RejectsEmptyText()
+    {
+        TicketService service = CreateService();
+        service.Add(CreateTicket());
+        Guid id = service.GetAll().Single().Id;
+
+        Assert.ThrowsExactly<ArgumentException>(() => service.AddComment(id, "  "));
+    }
+
+    [TestMethod]
+    public void GetStatistics_CountsOpenResolvedOverdueAndPriorities()
+    {
+        TicketService service = CreateService();
+
+        Ticket overdue = CreateTicket();
+        overdue.Deadline = DateTime.Today.AddDays(-1);
+        overdue.Priority = TicketPriority.High;
+        service.Add(overdue);
+
+        Ticket resolved = CreateTicket();
+        resolved.RequesterName = "Олена";
+        resolved.Deadline = DateTime.Today.AddDays(-2);
+        resolved.Priority = TicketPriority.Low;
+        service.Add(resolved);
+        Guid resolvedId = service.GetAll().Single(ticket => ticket.RequesterName == "Олена").Id;
+        service.ChangeStatus(resolvedId, TicketStatus.InProgress);
+        service.ChangeStatus(resolvedId, TicketStatus.Resolved);
+
+        TicketStatistics statistics = service.GetStatistics();
+
+        Assert.AreEqual(2, statistics.TotalTickets);
+        Assert.AreEqual(1, statistics.OpenTickets);
+        Assert.AreEqual(1, statistics.ResolvedTickets);
+        Assert.AreEqual(1, statistics.OverdueTickets);
+        Assert.AreEqual(1, statistics.HighPriorityTickets);
+        Assert.AreEqual(1, statistics.LowPriorityTickets);
+        Assert.AreEqual(0, statistics.MediumPriorityTickets);
+    }
+
+    [TestMethod]
+    public void GetById_ReturnsDeepCopyOfHistoryAndComments()
+    {
+        TicketService service = CreateService();
+        service.Add(CreateTicket());
+        Guid id = service.GetAll().Single().Id;
+        service.AddComment(id, "Початковий коментар.");
+
+        Ticket copy = service.GetById(id)!;
+        copy.History.Clear();
+        copy.Comments[0].Text = "Змінений коментар";
+
+        Ticket stored = service.GetById(id)!;
+        Assert.IsTrue(stored.History.Count > 0);
+        Assert.AreEqual("Початковий коментар.", stored.Comments[0].Text);
     }
 
     [TestMethod]
