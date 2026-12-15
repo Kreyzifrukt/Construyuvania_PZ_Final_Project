@@ -1,4 +1,4 @@
-name: Build HelpDesk Lite
+name: Build and test HelpDesk Lite
 
 on:
   push:
@@ -7,8 +7,9 @@ on:
     branches: [main]
 
 jobs:
-  build:
+  build-and-test:
     runs-on: windows-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -18,5 +19,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Build
-        run: dotnet build HelpDeskLite/HelpDeskLite.csproj --configuration Release
+      - name: Restore dependencies
+        run: dotnet restore HelpDeskLite.Tests/HelpDeskLite.Tests.csproj
+
+      - name: Build application
+        run: dotnet build HelpDeskLite/HelpDeskLite.csproj --configuration Release --no-restore
+
+      - name: Run unit tests
+        run: dotnet test HelpDeskLite.Tests/HelpDeskLite.Tests.csproj --configuration Release --no-restore --logger "console;verbosity=normal"
