@@ -11,6 +11,8 @@ public sealed class TicketService
 
     public TicketService(ITicketRepository repository)
     {
+        ArgumentNullException.ThrowIfNull(repository);
+
         _repository = repository;
         _tickets = repository.Load().Select(ticket => ticket.Copy()).ToList();
     }
@@ -90,7 +92,7 @@ public sealed class TicketService
         Persist(_tickets.Where(ticket => ticket.Id != id));
     }
 
-    // Нова заявка має спочатку перейти в роботу, і лише тоді її можна вирішити.
+    // Дозволяє лише логічні переходи між статусами заявки.
     public void ChangeStatus(Guid id, TicketStatus newStatus)
     {
         Ticket? currentTicket = _tickets.FirstOrDefault(ticket => ticket.Id == id);
@@ -105,10 +107,18 @@ public sealed class TicketService
             return;
         }
 
-        if (currentTicket.Status == TicketStatus.New && newStatus == TicketStatus.Resolved)
+        bool isAllowedTransition = currentTicket.Status switch
+        {
+            TicketStatus.New => newStatus == TicketStatus.InProgress,
+            TicketStatus.InProgress => newStatus == TicketStatus.Resolved,
+            TicketStatus.Resolved => newStatus == TicketStatus.InProgress,
+            _ => false
+        };
+
+        if (!isAllowedTransition)
         {
             throw new InvalidOperationException(
-                "Спочатку переведіть нову заявку у статус «У роботі».");
+                "Недопустима зміна статусу. Перевірте поточний статус заявки.");
         }
 
         Ticket updatedTicket = currentTicket.Copy();
@@ -121,9 +131,11 @@ public sealed class TicketService
         Persist(updatedTickets);
     }
 
-    // Перевіряє обов'язкові поля перед додаванням або редагуванням.
+    // Перевіряє обов'язкові поля та допустимі значення перед зміною заявки.
     private static void Validate(Ticket ticket)
     {
+        ArgumentNullException.ThrowIfNull(ticket);
+
         if (string.IsNullOrWhiteSpace(ticket.RequesterName))
         {
             throw new ArgumentException("Вкажіть ім'я заявника.");
@@ -134,9 +146,17 @@ public sealed class TicketService
             throw new ArgumentException("Вкажіть коротку тему проблеми.");
         }
 
-        if (ticket.RequesterName.Length > 80 || ticket.Title.Length > 100)
+        if (ticket.RequesterName.Length > 80 ||
+            ticket.Title.Length > 100 ||
+            ticket.Description.Length > 1000)
         {
-            throw new ArgumentException("Перевірте довжину імені заявника та теми заявки.");
+            throw new ArgumentException(
+                "Перевірте довжину імені заявника, теми та опису заявки.");
+        }
+
+        if (!Enum.IsDefined(ticket.Category) || !Enum.IsDefined(ticket.Priority))
+        {
+            throw new ArgumentException("Виберіть допустиму категорію та пріоритет.");
         }
     }
 
