@@ -30,6 +30,7 @@ public sealed class TicketForm : Form
 
         BuildForm();
         FillFields();
+        ThemeManager.Apply(this);
     }
 
     // Створює розмітку вікна та додає елементи керування.
