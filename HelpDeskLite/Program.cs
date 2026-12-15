@@ -11,16 +11,17 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
 
-        // Зберігаємо файл із заявками в профілі поточного користувача.
         string appDataFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "HelpDeskLite");
 
-        string dataFilePath = Path.Combine(appDataFolder, "tickets.json");
+        string databasePath = Path.Combine(appDataFolder, "helpdesk.db");
+        string legacyJsonPath = Path.Combine(appDataFolder, "tickets.json");
 
         try
         {
-            ITicketRepository repository = new JsonTicketRepository(dataFilePath);
+            // Під час першого запуску нова база автоматично отримає дані зі старого JSON.
+            ITicketRepository repository = new SqliteTicketRepository(databasePath, legacyJsonPath);
             var ticketService = new TicketService(repository);
 
             Application.Run(new MainForm(ticketService));
