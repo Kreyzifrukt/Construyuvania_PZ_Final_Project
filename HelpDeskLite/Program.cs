@@ -20,7 +20,7 @@ internal static class Program
 
         try
         {
-            ITaskRepository repository = new JsonTicketRepository(dataFilePath);
+            ITicketRepository repository = new JsonTicketRepository(dataFilePath);
             var ticketService = new TicketService(repository);
 
             Application.Run(new MainForm(ticketService));
