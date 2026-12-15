@@ -12,6 +12,7 @@ public sealed class TicketForm : Form
     private readonly TextBox _descriptionTextBox = new();
     private readonly ComboBox _categoryComboBox = new();
     private readonly ComboBox _priorityComboBox = new();
+    private readonly DateTimePicker _deadlinePicker = new();
 
     public Ticket Ticket { get; private set; } = new();
 
@@ -25,7 +26,7 @@ public sealed class TicketForm : Form
         MinimizeBox = false;
         MaximizeBox = false;
         ShowInTaskbar = false;
-        ClientSize = new Size(560, 440);
+        ClientSize = new Size(560, 490);
 
         BuildForm();
         FillFields();
@@ -39,7 +40,7 @@ public sealed class TicketForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(14),
             ColumnCount = 2,
-            RowCount = 6
+            RowCount = 7
         };
 
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
@@ -49,6 +50,7 @@ public sealed class TicketForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
 
         _requesterTextBox.MaxLength = 80;
@@ -57,6 +59,11 @@ public sealed class TicketForm : Form
         _descriptionTextBox.Multiline = true;
         _descriptionTextBox.ScrollBars = ScrollBars.Vertical;
         _descriptionTextBox.Dock = DockStyle.Fill;
+
+        _deadlinePicker.Format = DateTimePickerFormat.Custom;
+        _deadlinePicker.CustomFormat = "dd.MM.yyyy";
+        _deadlinePicker.ShowCheckBox = true;
+        _deadlinePicker.Checked = false;
 
         ConfigureComboBox(_categoryComboBox, new[]
         {
@@ -78,6 +85,7 @@ public sealed class TicketForm : Form
         AddField(layout, 2, "Категорія:", _categoryComboBox);
         AddField(layout, 3, "Пріоритет:", _priorityComboBox);
         AddField(layout, 4, "Опис проблеми:", _descriptionTextBox);
+        AddField(layout, 5, "Термін виконання:", _deadlinePicker);
 
         var saveButton = new Button
         {
@@ -103,7 +111,7 @@ public sealed class TicketForm : Form
 
         buttonsPanel.Controls.Add(cancelButton);
         buttonsPanel.Controls.Add(saveButton);
-        layout.Controls.Add(buttonsPanel, 0, 5);
+        layout.Controls.Add(buttonsPanel, 0, 6);
         layout.SetColumnSpan(buttonsPanel, 2);
 
         Controls.Add(layout);
@@ -158,6 +166,12 @@ public sealed class TicketForm : Form
 
         SelectOption(_categoryComboBox, _originalTicket.Category);
         SelectOption(_priorityComboBox, _originalTicket.Priority);
+
+        if (_originalTicket.Deadline.HasValue)
+        {
+            _deadlinePicker.Value = _originalTicket.Deadline.Value.Date;
+            _deadlinePicker.Checked = true;
+        }
     }
 
     // Вибирає початковий елемент лише тоді, коли такий елемент існує.
@@ -218,7 +232,8 @@ public sealed class TicketForm : Form
             Priority = selectedPriority.Value,
             Status = _originalTicket?.Status ?? TicketStatus.New,
             CreatedAt = _originalTicket?.CreatedAt ?? DateTime.Now,
-            UpdatedAt = _originalTicket?.UpdatedAt
+            UpdatedAt = _originalTicket?.UpdatedAt,
+            Deadline = _deadlinePicker.Checked ? _deadlinePicker.Value.Date : null
         };
 
         DialogResult = DialogResult.OK;
