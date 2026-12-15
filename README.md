@@ -32,7 +32,7 @@
 
 ## Запуск програми
 
-1. Відкрийте `HelpDeskLite/HelpDeskLite.csproj` у Visual Studio.
+1. Відкрийте файл рішення `HelpDeskLite.sln` у Visual Studio.
 2. Запустіть проєкт клавішею F5.
 
 Або виконайте з кореня репозиторію:
