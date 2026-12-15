@@ -21,7 +21,8 @@ public sealed class SqliteTicketRepository : ITicketRepository
         _connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = databasePath,
-            ForeignKeys = true
+            ForeignKeys = true,
+            Pooling = false
         }.ToString();
 
         InitializeDatabase();
