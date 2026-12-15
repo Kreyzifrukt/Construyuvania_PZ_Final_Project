@@ -31,7 +31,7 @@ public sealed class TicketServiceTests
         Ticket ticket = CreateTicket();
         ticket.RequesterName = " ";
 
-        Assert.ThrowsException<ArgumentException>(() => service.Add(ticket));
+        Assert.ThrowsExactly<ArgumentException>(() => service.Add(ticket));
         Assert.AreEqual(0, service.GetAll().Count);
     }
 
@@ -42,7 +42,7 @@ public sealed class TicketServiceTests
         Ticket ticket = CreateTicket();
         ticket.Title = string.Empty;
 
-        Assert.ThrowsException<ArgumentException>(() => service.Add(ticket));
+        Assert.ThrowsExactly<ArgumentException>(() => service.Add(ticket));
         Assert.AreEqual(0, service.GetAll().Count);
     }
 
@@ -53,7 +53,7 @@ public sealed class TicketServiceTests
         Ticket ticket = CreateTicket();
         ticket.Description = new string('x', 1001);
 
-        Assert.ThrowsException<ArgumentException>(() => service.Add(ticket));
+        Assert.ThrowsExactly<ArgumentException>(() => service.Add(ticket));
         Assert.AreEqual(0, service.GetAll().Count);
     }
 
@@ -78,7 +78,7 @@ public sealed class TicketServiceTests
         service.Add(CreateTicket());
         Guid id = service.GetAll().Single().Id;
 
-        Assert.ThrowsException<InvalidOperationException>(
+        Assert.ThrowsExactly<InvalidOperationException>(
             () => service.ChangeStatus(id, TicketStatus.Resolved));
 
         Assert.AreEqual(TicketStatus.New, service.GetById(id)!.Status);
@@ -92,7 +92,7 @@ public sealed class TicketServiceTests
         Guid id = service.GetAll().Single().Id;
         service.ChangeStatus(id, TicketStatus.InProgress);
 
-        Assert.ThrowsException<InvalidOperationException>(
+        Assert.ThrowsExactly<InvalidOperationException>(
             () => service.ChangeStatus(id, TicketStatus.New));
 
         Assert.AreEqual(TicketStatus.InProgress, service.GetById(id)!.Status);
