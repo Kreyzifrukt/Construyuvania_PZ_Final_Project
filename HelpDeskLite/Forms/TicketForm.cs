@@ -19,7 +19,7 @@ public sealed class TicketForm : Form
     {
         _originalTicket = ticket?.Copy();
 
-        Text = _originalTicket is null ? "Нова заявка" : "Редагування заявки";
+        Text = _originalTicket is null ? "Створення заявки" : "Редагування заявки";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = false;
@@ -131,23 +131,24 @@ public sealed class TicketForm : Form
         layout.Controls.Add(input, 1, row);
     }
 
-    // Налаштовує список так, щоб користувач бачив зрозумілі українські назви.
+    // Додає варіанти до списку без прив'язки до джерела даних.
+    // Це гарантує, що елементи вже існують до вибору початкового значення.
     private static void ConfigureComboBox<T>(
         ComboBox comboBox,
         IEnumerable<ComboOption<T>> options)
     {
         comboBox.DropDownStyle = ComboBoxStyle.DropDownList;
-        comboBox.DataSource = options.ToList();
         comboBox.DisplayMember = nameof(ComboOption<T>.Text);
+        comboBox.Items.AddRange(options.Cast<object>().ToArray());
     }
 
-    // Заповнює поля, якщо користувач редагує наявну заявку.
+    // Заповнює поля та вибирає початкові значення для нової або наявної заявки.
     private void FillFields()
     {
         if (_originalTicket is null)
         {
-            _categoryComboBox.SelectedIndex = 0;
-            _priorityComboBox.SelectedIndex = 1;
+            SelectIndexIfAvailable(_categoryComboBox, 0);
+            SelectIndexIfAvailable(_priorityComboBox, 1);
             return;
         }
 
@@ -157,6 +158,15 @@ public sealed class TicketForm : Form
 
         SelectOption(_categoryComboBox, _originalTicket.Category);
         SelectOption(_priorityComboBox, _originalTicket.Priority);
+    }
+
+    // Вибирає початковий елемент лише тоді, коли такий елемент існує.
+    private static void SelectIndexIfAvailable(ComboBox comboBox, int index)
+    {
+        if (index >= 0 && index < comboBox.Items.Count)
+        {
+            comboBox.SelectedIndex = index;
+        }
     }
 
     // Вибирає елемент списку за значенням переліку enum.
@@ -181,14 +191,22 @@ public sealed class TicketForm : Form
         {
             MessageBox.Show(
                 "Заповніть ім'я заявника та тему проблеми.",
-                "Не всі поля заповнені",
+                "Не всі обов'язкові поля заповнені",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
             return;
         }
 
-        var selectedCategory = (ComboOption<TicketCategory>)_categoryComboBox.SelectedItem!;
-        var selectedPriority = (ComboOption<TicketPriority>)_priorityComboBox.SelectedItem!;
+        if (_categoryComboBox.SelectedItem is not ComboOption<TicketCategory> selectedCategory ||
+            _priorityComboBox.SelectedItem is not ComboOption<TicketPriority> selectedPriority)
+        {
+            MessageBox.Show(
+                "Оберіть категорію та пріоритет заявки.",
+                "Не вибрано параметри заявки",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            return;
+        }
 
         Ticket = new Ticket
         {
