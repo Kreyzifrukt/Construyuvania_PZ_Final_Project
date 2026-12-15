@@ -15,6 +15,8 @@ internal static class Program
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "HelpDeskLite");
 
+        ThemeManager.Initialize(Path.Combine(appDataFolder, "settings.json"));
+
         string databasePath = Path.Combine(appDataFolder, "helpdesk.db");
         string legacyJsonPath = Path.Combine(appDataFolder, "tickets.json");
 
