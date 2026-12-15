@@ -83,7 +83,7 @@ public sealed class JsonTicketRepositoryTests
 
             var repository = new JsonTicketRepository(filePath);
 
-            Assert.ThrowsException<InvalidDataException>(() => repository.Load());
+            Assert.ThrowsExactly<InvalidDataException>(() => repository.Load());
         }
         finally
         {
