@@ -15,6 +15,7 @@ public sealed class JsonTicketRepository : ITicketRepository
 
     public JsonTicketRepository(string filePath)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         _filePath = filePath;
     }
 
@@ -28,12 +29,23 @@ public sealed class JsonTicketRepository : ITicketRepository
 
         string json = File.ReadAllText(_filePath);
 
-        return JsonSerializer.Deserialize<List<Ticket>>(json, _jsonOptions) ?? [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<Ticket>>(json, _jsonOptions) ?? [];
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException(
+                "Файл із заявками пошкоджений або має неправильний формат JSON.",
+                exception);
+        }
     }
 
     // Спочатку записуємо тимчасовий файл, а потім замінюємо основний.
     public void Save(IReadOnlyCollection<Ticket> tickets)
     {
+        ArgumentNullException.ThrowIfNull(tickets);
+
         string? directory = Path.GetDirectoryName(_filePath);
 
         if (!string.IsNullOrWhiteSpace(directory))
@@ -44,7 +56,18 @@ public sealed class JsonTicketRepository : ITicketRepository
         string temporaryFilePath = _filePath + ".tmp";
         string json = JsonSerializer.Serialize(tickets, _jsonOptions);
 
-        File.WriteAllText(temporaryFilePath, json);
-        File.Move(temporaryFilePath, _filePath, overwrite: true);
+        try
+        {
+            File.WriteAllText(temporaryFilePath, json);
+            File.Move(temporaryFilePath, _filePath, overwrite: true);
+        }
+        finally
+        {
+            // Прибираємо тимчасовий файл, якщо запис або заміна завершилися помилкою.
+            if (File.Exists(temporaryFilePath))
+            {
+                File.Delete(temporaryFilePath);
+            }
+        }
     }
 }
