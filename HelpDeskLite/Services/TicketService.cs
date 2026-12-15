@@ -6,10 +6,10 @@ namespace HelpDeskLite.Services;
 // Містить правила роботи із заявками та не залежить від графічного інтерфейсу.
 public sealed class TicketService
 {
-    private readonly ITaskRepository _repository;
+    private readonly ITicketRepository _repository;
     private readonly List<Ticket> _tickets;
 
-    public TicketService(ITaskRepository repository)
+    public TicketService(ITicketRepository repository)
     {
         _repository = repository;
         _tickets = repository.Load().Select(ticket => ticket.Copy()).ToList();
