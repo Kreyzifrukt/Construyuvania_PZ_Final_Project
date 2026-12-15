@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HelpDeskLite", "HelpDeskLite\HelpDeskLite.csproj", "{B7F40DE9-AC8E-4D2A-9E61-0812A6FC7B21}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HelpDeskLite.Tests", "HelpDeskLite.Tests\HelpDeskLite.Tests.csproj", "{A8F8DE61-44B5-41BA-9032-4A39C279D6C2}"
+EndProject
+Global
+    GlobalSection(SolutionConfigurationPlatforms) = preSolution
+        Debug|Any CPU = Debug|Any CPU
+        Release|Any CPU = Release|Any CPU
+    EndGlobalSection
+    GlobalSection(ProjectConfigurationPlatforms) = postSolution
+        {B7F40DE9-AC8E-4D2A-9E61-0812A6FC7B21}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {B7F40DE9-AC8E-4D2A-9E61-0812A6FC7B21}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {B7F40DE9-AC8E-4D2A-9E61-0812A6FC7B21}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {B7F40DE9-AC8E-4D2A-9E61-0812A6FC7B21}.Release|Any CPU.Build.0 = Release|Any CPU
+        {A8F8DE61-44B5-41BA-9032-4A39C279D6C2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {A8F8DE61-44B5-41BA-9032-4A39C279D6C2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {A8F8DE61-44B5-41BA-9032-4A39C279D6C2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {A8F8DE61-44B5-41BA-9032-4A39C279D6C2}.Release|Any CPU.Build.0 = Release|Any CPU
+    EndGlobalSection
+EndGlobal
