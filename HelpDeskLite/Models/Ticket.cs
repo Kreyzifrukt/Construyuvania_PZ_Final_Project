@@ -21,7 +21,13 @@ public sealed class Ticket
 
     public DateTime? UpdatedAt { get; set; }
 
-    // Повертає копію, щоб зовнішній код не змінював внутрішні дані сервісу напряму.
+    public DateTime? Deadline { get; set; }
+
+    public List<TicketHistoryEntry> History { get; set; } = [];
+
+    public List<TicketComment> Comments { get; set; } = [];
+
+    // Повертає копію разом із незалежними копіями історії та коментарів.
     public Ticket Copy()
     {
         return new Ticket
@@ -34,7 +40,10 @@ public sealed class Ticket
             Priority = Priority,
             Status = Status,
             CreatedAt = CreatedAt,
-            UpdatedAt = UpdatedAt
+            UpdatedAt = UpdatedAt,
+            Deadline = Deadline,
+            History = History.Select(entry => entry.Copy()).ToList(),
+            Comments = Comments.Select(comment => comment.Copy()).ToList()
         };
     }
 }
