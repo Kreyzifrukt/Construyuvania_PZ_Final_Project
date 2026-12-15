@@ -27,6 +27,7 @@ public sealed class TicketDetailsForm : Form
 
         BuildInterface();
         RefreshDetails();
+        ThemeManager.Apply(this);
     }
 
     // Створює вкладки історії та коментарів.
