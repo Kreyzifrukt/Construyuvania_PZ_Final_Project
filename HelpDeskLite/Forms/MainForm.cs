@@ -12,14 +12,33 @@ public sealed class MainForm : Form
     private readonly TextBox _searchTextBox = new();
     private readonly ComboBox _statusFilterComboBox = new();
 
-    private readonly Button _editButton = new();
-    private readonly Button _deleteButton = new();
-    private readonly Button _statusButton = new();
+    private readonly Button _editButton = new()
+    {
+        AutoSize = true,
+        Height = 30,
+        Margin = new Padding(3)
+    };
+
+    private readonly Button _deleteButton = new()
+    {
+        AutoSize = true,
+        Height = 30,
+        Margin = new Padding(3)
+    };
+
+    private readonly Button _statusButton = new()
+    {
+        AutoSize = true,
+        Height = 30,
+        Margin = new Padding(3)
+    };
 
     private readonly Label _summaryLabel = new();
 
     public MainForm(TicketService ticketService)
     {
+        ArgumentNullException.ThrowIfNull(ticketService);
+
         _ticketService = ticketService;
 
         Text = "HelpDesk Lite — система технічної підтримки";
