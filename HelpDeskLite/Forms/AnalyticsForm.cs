@@ -19,6 +19,7 @@ public sealed class AnalyticsForm : Form
         Size = new Size(820, 600);
 
         BuildInterface();
+        ThemeManager.Apply(this);
     }
 
     // Створює підсумкові показники та область малювання діаграм.
@@ -90,7 +91,7 @@ public sealed class AnalyticsForm : Form
     {
         using var titleFont = new Font("Segoe UI", 11, FontStyle.Bold);
         using var labelFont = new Font("Segoe UI", 9);
-        using var textBrush = new SolidBrush(SystemColors.ControlText);
+        using var textBrush = new SolidBrush(ThemeManager.Palette.Text);
 
         graphics.DrawString(title, titleFont, textBrush, x, y);
         int maxValue = Math.Max(1, values.Max(item => item.Value));
